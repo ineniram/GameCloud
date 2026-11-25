@@ -1,0 +1,10 @@
+CREATE FUNCTION queue_operational_delivery() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF NEW.kind IN ('PROVISIONING_FAILED','UNEXPECTED_TERMINATION','BACKUP_FAILED','STALE_BACKUP',
+                    'IDLE_SHUTDOWN_FAILED','RECOVERY_SUCCEEDED','RECOVERY_FAILED','LEASE_EXPIRING') THEN
+        INSERT INTO alert_deliveries(alert_id) VALUES (NEW.id) ON CONFLICT DO NOTHING;
+    END IF;
+    RETURN NEW;
+END $$;
+CREATE TRIGGER operational_delivery AFTER INSERT ON operational_alerts
+FOR EACH ROW EXECUTE FUNCTION queue_operational_delivery();

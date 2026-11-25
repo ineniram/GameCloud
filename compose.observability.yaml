@@ -1,0 +1,49 @@
+services:
+  backend:
+    environment:
+      GAMECLOUD_MONITOR_TOKEN: ${GAMECLOUD_MONITOR_TOKEN:?Set a random 64-character hexadecimal monitoring token}
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command: ["--config.file=/etc/prometheus/gamecloud.yml", "--storage.tsdb.retention.time=7d"]
+    ports:
+      - "127.0.0.1:${GAMECLOUD_PROMETHEUS_PORT:-9090}:9090"
+    configs:
+      - source: prometheus_config
+        target: /etc/prometheus/gamecloud.yml
+    volumes:
+      - prometheus_data:/prometheus
+  grafana:
+    image: grafana/grafana:12.1.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GAMECLOUD_GRAFANA_PASSWORD:?Set a local Grafana administrator password}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    ports:
+      - "127.0.0.1:${GAMECLOUD_GRAFANA_PORT:-3001}:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./infrastructure/observability/grafana:/etc/grafana/provisioning:ro
+      - ./infrastructure/observability/dashboards:/var/lib/gamecloud-dashboards:ro
+    depends_on:
+      - prometheus
+configs:
+  prometheus_config:
+    content: |
+      global:
+        scrape_interval: 10s
+      scrape_configs:
+        - job_name: gamecloud
+          metrics_path: /actuator/prometheus
+          authorization:
+            type: Bearer
+            credentials: "${GAMECLOUD_MONITOR_TOKEN}"
+          dns_sd_configs:
+            - names: [backend]
+              type: A
+              port: 8080
+volumes:
+  prometheus_data:
+  grafana_data:

@@ -1,0 +1,86 @@
+server:
+  address: ${BIND_ADDRESS:127.0.0.1}
+  shutdown: graceful
+  servlet:
+    session:
+      timeout: 30m
+      tracking-modes: cookie
+      cookie:
+        http-only: true
+        same-site: strict
+        secure: ${GAMECLOUD_SECURE_COOKIE:false}
+  error:
+    include-message: never
+spring:
+  task:
+    scheduling:
+      pool:
+        size: 4
+  session:
+    jdbc:
+      initialize-schema: never
+  application:
+    name: GameCloud
+  datasource:
+    hikari:
+      maximum-pool-size: 20
+    url: ${DATABASE_URL:jdbc:postgresql://127.0.0.1:5432/gamecloud}
+    username: ${DATABASE_USER:gamecloud}
+    password: ${DATABASE_PASSWORD:gamecloud-local-only}
+  mvc:
+    problemdetails:
+      enabled: true
+gamecloud:
+  reconcile-delay: 2500
+  registration-enabled: ${GAMECLOUD_REGISTRATION_ENABLED:true}
+  aws:
+    enabled: ${GAMECLOUD_AWS_ENABLED:false}
+    region: ${GAMECLOUD_AWS_REGION:us-east-1}
+    deployment: ${GAMECLOUD_AWS_DEPLOYMENT:}
+    ami: ${GAMECLOUD_AWS_AMI:}
+    subnet: ${GAMECLOUD_AWS_SUBNET:}
+    security-group: ${GAMECLOUD_AWS_SECURITY_GROUP:}
+    instance-profile: ${GAMECLOUD_AWS_PROFILE:}
+    max-servers: ${GAMECLOUD_AWS_MAX_SERVERS:1}
+    max-recovery-generation: ${GAMECLOUD_AWS_MAX_RECOVERY_GENERATION:2147483647}
+    lifetime-minutes: ${GAMECLOUD_AWS_LIFETIME_MINUTES:60}
+  world:
+    directory: ${GAMECLOUD_WORLD_DIRECTORY:./world-backups}
+    max-backups: ${GAMECLOUD_WORLD_MAX_BACKUPS:10}
+    max-bytes: ${GAMECLOUD_WORLD_MAX_BYTES:2147483648}
+    max-archive-bytes: ${GAMECLOUD_WORLD_MAX_ARCHIVE_BYTES:268435456}
+    max-expanded-bytes: ${GAMECLOUD_WORLD_MAX_EXPANDED_BYTES:1073741824}
+    retention-days: ${GAMECLOUD_WORLD_RETENTION_DAYS:14}
+    bucket: ${GAMECLOUD_WORLD_BUCKET:}
+    command-document: ${GAMECLOUD_WORLD_COMMAND_DOCUMENT:}
+  pricing:
+    t3-small: ${GAMECLOUD_PRICE_T3_SMALL:0.021}
+    t3-medium: ${GAMECLOUD_PRICE_T3_MEDIUM:0.042}
+    ipv4: ${GAMECLOUD_PRICE_IPV4:0.005}
+    storage: ${GAMECLOUD_PRICE_STORAGE:0.023}
+  monitor-token: ${GAMECLOUD_MONITOR_TOKEN:}
+  alert-webhook: ${GAMECLOUD_DISCORD_WEBHOOK:}
+  worker:
+    lease-seconds: ${GAMECLOUD_WORKER_LEASE_SECONDS:15}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+      group:
+        readiness:
+          include: readinessState,db
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        gamecloud.operation.duration: true
+logging:
+  structured:
+    format:
+      console: ecs

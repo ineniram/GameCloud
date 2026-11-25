@@ -1,0 +1,70 @@
+name: Verify GameCloud
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      accept_minecraft_eula:
+        description: I accept the Minecraft EULA for temporary test servers
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: mvn -B -ntp -f backend/pom.xml verify
+      - run: npm ci && npm run build
+        working-directory: frontend
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.12.2'
+      - run: |
+          terraform fmt -check -recursive infrastructure/terraform
+          terraform -chdir=infrastructure/terraform/environments/sandbox init -backend=false -input=false
+          terraform -chdir=infrastructure/terraform/environments/sandbox validate
+      - run: docker compose config --quiet && docker compose build
+      - name: Run opt-in Minecraft smoke test
+        if: github.event_name == 'workflow_dispatch' && inputs.accept_minecraft_eula
+        env:
+          COMPOSE_PROJECT_NAME: gamecloud-phase5-ci
+          GAMECLOUD_AWS_ENABLED: 'false'
+          GAMECLOUD_FAILURE_TEST: '1'
+        run: |
+          docker compose up -d
+          for attempt in {1..60}; do
+            if curl -fsS http://127.0.0.1:8080/api/auth/csrf >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8080/api/auth/csrf >/dev/null
+          python3 -u scripts/minecraft_smoke.py --accept-eula --register
+          python3 -u scripts/world_recovery_smoke.py --accept-eula --url http://127.0.0.1:8080
+          docker compose down -v
+          docker compose up -d
+          for attempt in {1..60}; do
+            if curl -fsS http://127.0.0.1:8080/api/auth/csrf >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8080/api/auth/csrf >/dev/null
+          python3 -u scripts/idle_lifecycle_smoke.py --accept-eula --url http://127.0.0.1:8080
+          docker compose up -d --scale backend=2
+          python3 -u scripts/failure_recovery_smoke.py --accept-eula --url http://127.0.0.1:8080
+      - name: Stop test stack
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.accept_minecraft_eula
+        env:
+          COMPOSE_PROJECT_NAME: gamecloud-phase5-ci
+        run: docker compose down --volumes
