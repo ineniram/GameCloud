@@ -12,20 +12,20 @@ variable "ami_id" {
     error_message = "Supply an Amazon Linux 2023 x86_64 AMI ID."
   }
 }
-variable "operator_role_arn" {
+variable "operator_principal_arn" {
   type = string
   validation {
-    condition     = can(regex("^arn:aws:iam::[0-9]{12}:role/.+$", var.operator_role_arn))
-    error_message = "Supply a trusted operator IAM role ARN."
+    condition     = can(regex("^arn:aws:iam::[0-9]{12}:(role|user)/.+$", var.operator_principal_arn))
+    error_message = "Supply a trusted operator IAM user or role ARN."
   }
 }
 variable "allowed_ipv4_cidrs" {
   type = set(string)
   validation {
     condition = length(var.allowed_ipv4_cidrs) > 0 && alltrue([
-      for cidr in var.allowed_ipv4_cidrs : can(cidrnetmask(cidr)) && can(regex("/(2[4-9]|3[0-2])$", cidr))
+      for cidr in var.allowed_ipv4_cidrs : can(cidrnetmask(cidr)) && can(regex("/32$", cidr))
     ])
-    error_message = "Provide explicit client and management IPv4 CIDRs with a /24 through /32 prefix."
+    error_message = "Provide explicit client and management IPv4 addresses as /32 CIDRs."
   }
 }
 

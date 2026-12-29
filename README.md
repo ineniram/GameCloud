@@ -95,7 +95,7 @@ flowchart LR
     Janitor -->|Tagged termination| EC2
 ```
 
-The AWS path has passed local provider tests and Terraform validation. The account-specific plan and live EC2, SSM, S3, and cleanup checks are pending. The [AWS runbook](infrastructure/terraform/README.md) covers permissions, estimated costs, approval, emergency shutdown, and teardown. The [architecture guide](docs/architecture.md) explains each state boundary and the consistency trade-offs.
+The AWS provider and world-management path are implemented: GameCloud builds a constrained EC2 request, checks Minecraft protocol readiness, uses a fixed SSM document for world operations, and stores checksum-verified backups in private versioned S3. Terraform successfully deployed all 30 managed sandbox foundation resources, and the foundation was later destroyed with Terraform. Post-destroy verification confirmed empty Terraform state and no remaining foundation or runtime resources. The application-level AWS live test was not performed, so no live EC2 readiness, cloud backup/restore, or AWS performance result is claimed. The benchmark results below are from local Docker runs. The [AWS runbook](infrastructure/terraform/README.md) covers permissions, estimated costs, emergency shutdown, and teardown. The [architecture guide](docs/architecture.md) explains each state boundary and the consistency trade-offs.
 
 ## Measured on local Docker
 

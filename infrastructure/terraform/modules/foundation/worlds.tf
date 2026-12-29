@@ -100,7 +100,9 @@ resource "aws_ssm_document" "world" {
       }
       Payload = {
         type           = "String", interpolationType = "ENV_VAR"
-        allowedPattern = "^[A-Za-z0-9+/=]{4,12000}$"
+        minChars       = 4
+        maxChars       = 12000
+        allowedPattern = "^[A-Za-z0-9+/=]+$"
       }
     }
     mainSteps = [{
@@ -110,6 +112,37 @@ resource "aws_ssm_document" "world" {
         runCommand = [
           "test -x /var/lib/gamecloud/world-agent || exit 75",
           "exec /var/lib/gamecloud/world-agent \"$SSM_Action\" \"$SSM_Payload\""
+        ]
+      }
+    }]
+  })
+}
+
+resource "aws_ssm_document" "world_marker" {
+  name            = "${var.deployment}-world-marker"
+  document_type   = "Command"
+  document_format = "JSON"
+  tags            = local.tags
+  content = jsonencode({
+    schemaVersion = "2.2"
+    description   = "Place or verify one fixed GameCloud recovery marker"
+    parameters = {
+      Action = {
+        type          = "String", interpolationType = "ENV_VAR"
+        allowedValues = ["put", "check"]
+      }
+    }
+    mainSteps = [{
+      action = "aws:runShellScript", name = "gamecloudWorldMarker"
+      inputs = {
+        timeoutSeconds = "30"
+        runCommand = [
+          "set -eu",
+          "case \"$SSM_Action\" in",
+          "  put) docker exec gamecloud-minecraft rcon-cli 'forceload add 0 0' >/dev/null; docker exec gamecloud-minecraft rcon-cli 'setblock 0 100 0 minecraft:emerald_block' | grep -F 'Changed' >/dev/null ;;",
+          "  check) docker exec gamecloud-minecraft rcon-cli 'forceload add 0 0' >/dev/null; docker exec gamecloud-minecraft rcon-cli 'execute if block 0 100 0 minecraft:emerald_block' | grep -F 'Test passed' ;;",
+          "  *) exit 2 ;;",
+          "esac"
         ]
       }
     }]
@@ -153,7 +186,7 @@ resource "aws_iam_role_policy" "controller_worlds" {
       },
       {
         Effect   = "Allow", Action = "ssm:SendCommand"
-        Resource = aws_ssm_document.world.arn
+        Resource = [aws_ssm_document.world.arn, aws_ssm_document.world_marker.arn]
       },
       {
         Effect   = "Allow", Action = "ssm:SendCommand"

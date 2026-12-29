@@ -1,5 +1,6 @@
 resource "aws_iam_role" "guest" {
-  name = "${var.deployment}-guest"
+  name                 = "${var.deployment}-guest"
+  permissions_boundary = "arn:aws:iam::${local.account}:policy/${var.deployment}-guest-boundary"
   assume_role_policy = jsonencode({
     Version   = "2012-10-17"
     Statement = [{ Effect = "Allow", Action = "sts:AssumeRole", Principal = { Service = "ec2.amazonaws.com" } }]
@@ -14,10 +15,11 @@ resource "aws_iam_instance_profile" "guest" {
 }
 
 resource "aws_iam_role" "controller" {
-  name = "${var.deployment}-controller"
+  name                 = "${var.deployment}-controller"
+  permissions_boundary = "arn:aws:iam::${local.account}:policy/${var.deployment}-controller-boundary"
   assume_role_policy = jsonencode({
     Version   = "2012-10-17"
-    Statement = [{ Effect = "Allow", Action = "sts:AssumeRole", Principal = { AWS = var.operator_role_arn } }]
+    Statement = [{ Effect = "Allow", Action = "sts:AssumeRole", Principal = { AWS = var.operator_principal_arn } }]
   })
   tags = local.tags
 }
@@ -68,7 +70,7 @@ resource "aws_iam_role_policy" "controller" {
         Effect = "Allow", Action = "ec2:RunInstances", Resource = "${local.ec2}:instance/*"
         Condition = {
           StringEquals = merge(local.creation_tags, {
-            "ec2:InstanceType" = ["t3.small", "t3.medium"], "ec2:MetadataHttpTokens" = "required"
+            "ec2:InstanceType" = "t3.small", "ec2:MetadataHttpTokens" = "required"
           })
           Null = { "aws:RequestTag/GameCloudServer" = "false", "aws:RequestTag/GameCloudExpiresAt" = "false" }
         }

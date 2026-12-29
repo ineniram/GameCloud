@@ -15,14 +15,14 @@ provider "aws" {
   region = "us-east-1"
 }
 module "gamecloud" {
-  source              = "../../modules/foundation"
-  deployment          = var.deployment
-  ami_id              = var.ami_id
-  operator_role_arn   = var.operator_role_arn
-  allowed_ipv4_cidrs  = var.allowed_ipv4_cidrs
-  backup_object_days  = var.backup_object_days
-  backup_version_days = var.backup_version_days
-  lease_max_minutes   = var.lease_max_minutes
+  source                 = "../../modules/foundation"
+  deployment             = var.deployment
+  ami_id                 = var.ami_id
+  operator_principal_arn = var.operator_principal_arn
+  allowed_ipv4_cidrs     = var.allowed_ipv4_cidrs
+  backup_object_days     = var.backup_object_days
+  backup_version_days    = var.backup_version_days
+  lease_max_minutes      = var.lease_max_minutes
 }
 
 variable "deployment" {
@@ -30,7 +30,7 @@ variable "deployment" {
   default = "gamecloud-sandbox"
 }
 variable "ami_id" { type = string }
-variable "operator_role_arn" { type = string }
+variable "operator_principal_arn" { type = string }
 variable "allowed_ipv4_cidrs" { type = set(string) }
 
 output "backend_config" { value = module.gamecloud.backend_config }

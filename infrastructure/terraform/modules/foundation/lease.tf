@@ -4,7 +4,8 @@ data "archive_file" "janitor" {
   output_path = "${path.root}/.terraform/gamecloud-janitor.zip"
 }
 resource "aws_iam_role" "janitor" {
-  name = "${var.deployment}-janitor"
+  name                 = "${var.deployment}-janitor"
+  permissions_boundary = "arn:aws:iam::${local.account}:policy/${var.deployment}-janitor-boundary"
   assume_role_policy = jsonencode({
     Version   = "2012-10-17"
     Statement = [{ Effect = "Allow", Action = "sts:AssumeRole", Principal = { Service = "lambda.amazonaws.com" } }]
@@ -16,6 +17,7 @@ resource "aws_cloudwatch_log_group" "janitor" {
   retention_in_days = 7
   tags              = local.tags
 }
+
 resource "aws_iam_role_policy" "janitor" {
   name = "expire-game-leases"
   role = aws_iam_role.janitor.id
@@ -57,15 +59,15 @@ resource "aws_lambda_function" "janitor" {
 }
 resource "aws_cloudwatch_event_rule" "lease" {
   name                = "${var.deployment}-lease"
-  schedule_expression = "rate(5 minutes)"
+  schedule_expression = "rate(1 minute)"
   tags                = local.tags
 }
 resource "aws_cloudwatch_event_target" "lease" {
   rule = aws_cloudwatch_event_rule.lease.name
   arn  = aws_lambda_function.janitor.arn
   retry_policy {
-    maximum_event_age_in_seconds = 300
-    maximum_retry_attempts       = 2
+    maximum_event_age_in_seconds = 60
+    maximum_retry_attempts       = 0
   }
 }
 resource "aws_lambda_permission" "events" {

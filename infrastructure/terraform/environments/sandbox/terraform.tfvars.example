@@ -1,6 +1,6 @@
 deployment         = "gamecloud-sandbox"
 ami_id             = "ami-00000000000000000"
-operator_role_arn  = "arn:aws:iam::000000000000:role/example-operator"
+operator_principal_arn = "arn:aws:iam::000000000000:user/example-operator"
 allowed_ipv4_cidrs = ["192.0.2.20/32"]
 backup_object_days  = 30
 backup_version_days = 7
